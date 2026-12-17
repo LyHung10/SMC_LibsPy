@@ -1,0 +1,75 @@
+# NHIỆM VỤ
+Viết tool Python đọc 3 file Excel, kiểm tra mỗi nhân viên có đủ giờ vận hành máy
+theo từng ngày không, rồi xuất ra một file Excel mới.
+
+# DỮ LIỆU ĐẦU VÀO (chỉ đọc, KHÔNG được sửa file gốc)
+1. File điểm danh: mỗi ngày là 1 sheet.
+2. File bộ phận: mỗi bộ phận là 1 sheet, ghi nhân viên và số máy được phân.
+3. File nhật ký máy: worker tự ghi giờ bắt đầu và kết thúc chạy máy.
+   File này thiếu rất nhiều do worker không ghi.
+
+# GIỜ YÊU CẦU
+- Giờ làm trong ngày = 8 × (1 - số ngày nghỉ) + giờ tăng ca
+- Giờ máy yêu cầu = số máy được phân × giờ làm trong ngày
+- Nghỉ nửa ngày: ví dụ nghỉ không lương 0,5 ngày, chỉ làm buổi chiều 4 tiếng.
+  Được phân 3 máy thì yêu cầu = 3 × 4 = 12 giờ máy.
+- Nghỉ cả ngày: không xét, không đưa vào danh sách thiếu.
+- Tăng ca tính y hệt giờ chính. Ví dụ: được phân 2 máy, tăng ca 0,5 giờ
+  thì yêu cầu = 2 × 8,5 = 17 giờ máy.
+
+# GIỜ THỰC TẾ
+- Cộng (kết thúc - bắt đầu) của mọi lần chạy, trên mọi máy, của 1 người
+  trong 1 ngày.
+- Được chạy nhiều hơn số máy được phân (do máy hư, bảo trì, thay vật liệu),
+  nên chỉ xét tổng, không xét từng máy.
+- Nhiều máy chạy cùng giờ: cộng đủ từng máy.
+- Cùng một máy bị ghi chồng giờ: không cộng hai lần.
+- Ca qua đêm phải tính đúng (22:00 đến 06:00 là 8 giờ), tính vào ngày bắt đầu ca.
+- Dòng thiếu giờ bắt đầu hoặc kết thúc: không cộng, ghi vào sheet lỗi.
+
+# GHÉP DỮ LIỆU VÀ TRÙNG TÊN
+- Chỉ xét người có đi làm theo file điểm danh.
+- File điểm danh KHÔNG có mã nhân viên, chỉ ghép được theo bộ phận + tên.
+- Chuẩn hóa tên: Unicode NFC, bỏ khoảng trắng thừa, không phân biệt hoa thường,
+  GIỮ dấu tiếng Việt.
+- Nếu trong cùng bộ phận có người trùng tên: tool tự đặt tên phân biệt
+  "Tên (1)", "Tên (2)".
+- Tool không được tự đoán một dòng điểm danh hay nhật ký thuộc người nào.
+  Ghi các dòng đó ra file gan_ten.csv (tên file, sheet, số dòng, các lựa chọn)
+  để người dùng chọn, lưu lại và dùng cho lần chạy sau.
+- Việc đánh số phải ổn định, không bị đổi khi file bộ phận bị sắp xếp lại
+  hoặc có thêm người.
+
+# TRẠNG THÁI VÀ HIGHLIGHT
+- Đủ: thực tế >= yêu cầu, không highlight (kể cả khi có dòng ghi thiếu
+  nhưng các dòng còn lại đã đủ giờ).
+- Thiếu giờ (dữ liệu ghi đầy đủ nhưng tổng chưa đạt): đỏ.
+- Thiếu dữ liệu (không đủ giờ và không ghi gì, hoặc có dòng thiếu giờ
+  bắt đầu/kết thúc): vàng.
+- Cần kiểm tra (trùng tên chưa xác nhận, ký hiệu nghỉ không hiểu được): cam.
+
+# FILE KẾT QUẢ (trình bày giống file mẫu đính kèm)
+- 1 file Excel, mỗi bộ phận là 1 sheet.
+- Trong mỗi sheet: group theo NGÀY trước, rồi đến NGƯỜI.
+  Mỗi ngày có 1 dòng tiêu đề; mỗi người 1 dòng cho mỗi ngày.
+- Cột: Ngày | Tên | Số máy được phân | Nghỉ (ngày) | Tăng ca (giờ) |
+  Giờ yêu cầu | Giờ thực tế | Chênh lệch | Trạng thái
+- Thêm sheet "Loi_du_lieu": tên không khớp giữa các file, giờ sai định dạng,
+  dòng ghi thiếu, ghi chồng giờ (kèm tên file, sheet, số dòng).
+- File mẫu chỉ để tham khảo bố cục, số liệu trong đó là giả.
+
+# MẶC ĐỊNH TẠM (để trong file cấu hình để dễ đổi)
+- Sai số cho phép: 0.
+- Máy hư mà không bù được giờ: vẫn highlight thiếu.
+- Chưa trừ giờ nghỉ giữa ca.
+
+# CÁCH LÀM
+1. Đọc cấu trúc thật của 3 file trước, không tự giả định tên cột.
+2. Liệt kê mọi ký hiệu nghỉ có trong file điểm danh và hỏi tôi cách tính.
+3. Hỏi lại tôi những gì chưa rõ, ít nhất là:
+   - Giờ tăng ca lấy từ cột nào, hay tính từ giờ vào và giờ ra?
+   - Nghỉ có lương, nghỉ phép có tính giống nghỉ không lương không?
+   - Ca 12 giờ thì tính thế nào?
+   - Giờ nghỉ giữa ca mà máy tắt có phải trừ không?
+4. Sau đó mới viết code (pandas + openpyxl), chạy thử trên file thật, đối chiếu
+   tay vài nhân viên, và viết hướng dẫn chạy cho người không biết lập trình.
